@@ -88,7 +88,7 @@ label.f{display:block;margin:10px 0 4px;font-size:14px;color:var(--hint)}
 .opt.imgopt{padding:4px;width:calc(50% - 4px)}
 .opt.imgopt img{width:100%;display:block;border-radius:8px;background:#fff}
 .gapline{margin:5px 0;line-height:2.2}
-.gapline select,.gapline input{display:inline-block;width:auto;min-width:92px;padding:4px 8px;margin:0 2px;border-radius:8px;vertical-align:baseline}
+.gapline select,.gapline input{display:inline-block;width:auto;min-width:92px;max-width:100%;padding:4px 8px;margin:0 2px;border-radius:8px;vertical-align:baseline}
 .gapline .pre{font-weight:700}
 .exfill{color:var(--btn);font-weight:600;text-decoration:underline}
 .box{display:flex;flex-wrap:wrap;gap:6px;border:1.5px dashed var(--line);border-radius:12px;padding:8px;margin-bottom:10px}
@@ -156,7 +156,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // kontent matni (o'z faylimizdan) — faqat b, i, u, span ruxsat
-const rich = s => esc(s).replace(/&lt;(\/?)(b|i|u)&gt;/g, '<$1$2>').replace(/&lt;span class=&#39;(\w+)&#39;&gt;/g, '<span class="$1">').replace(/&lt;\/span&gt;/g, '</span>')
+const rich = s => esc(s).replace(/&lt;(\/?)(b|i|u)&gt;/g, '<$1$2>').replace(/&lt;br\s*\/?&gt;/g, '<br>').replace(/&lt;span class=&#39;(\w+)&#39;&gt;/g, '<span class="$1">').replace(/&lt;\/span&gt;/g, '</span>')
   .replace(/__(.+?)__/g, '<u>$1</u>').replace(/\[\[(.+?)\]\]/g, '<span class="exfill">$1</span>');
 const app = $('#app');
 const S = { me: null, view: 'student', stack: [], tab: 'home', overview: null, group: '' };
@@ -340,6 +340,12 @@ function studentTab() {
 }
 
 const BOOK_IC = { 'Workbook': '📗', 'Grammar Bank': '📘', 'Vocabulary Bank': '📙', "So'zlar": '🔤', 'Quick Quiz': '⚡', 'Unit Test': '📝' };
+// darslar unit faylidagi "lessons" tartibida (yo'qlari oxirida, alifbo bo'yicha)
+function lessonOrder(u) {
+  const ids = (u.lessons || []).map(l => l.id);
+  const ix = x => { const i = ids.indexOf(x); return i < 0 ? 999 : i; };
+  return (a, b) => (ix(a) - ix(b)) || (a < b ? -1 : a > b ? 1 : 0);
+}
 async function studentHome() {
   loading();
   let d; try { d = await api('home'); } catch (e) { app.innerHTML = '<div class="empty">Yuklab bo\'lmadi. <button class="btn sec sm" onclick="studentHome()">Qayta</button></div>'; return; }
@@ -349,7 +355,7 @@ async function studentHome() {
     h += `<h2>${esc(u.title)}</h2>`;
     const groups = {};
     u.assignments.forEach(a => { (groups[a.lesson || '★'] = groups[a.lesson || '★'] || []).push(a); });
-    Object.keys(groups).sort().forEach(les => {
+    Object.keys(groups).sort(lessonOrder(u)).forEach(les => {
       const lt = (u.lessons || []).find(l => l.id === les);
       h += `<div class="card"><h3>${esc(lt ? lt.title : les === '★' ? 'Unit bo\'yicha' : les)}</h3><div class="list">`;
       const pr = groups[les].filter(a => a.kind === 'practice'), rest = groups[les].filter(a => a.kind !== 'practice');
@@ -441,9 +447,10 @@ async function assignmentPage(id) {
     S.answers[ex.id] = (ex.last && ex.left === 0 ? ex.last.answers : null) || draft[ex.id] || (ex.last ? ex.last.answers : null) || {};
     h += renderExercise(ex, A);
   });
-  const canAll = A.canSubmit && A.exercises.some(e => e.active && e.left !== 0 && e.type !== 'teacher');
+  const canAll = A.canSubmit && A.exercises.some(e => e.active && e.left !== 0 && e.type !== 'teacher' && e.type !== 'info');
   const usedAll = Math.max(0, ...A.exercises.map(e => e.used || 0));
   if (whole && canAll && usedAll > 0) {
+    // hideMarks: faqat umumiy ball
     const sc = A.exercises.reduce((t, e) => t + (e.last ? e.last.score : 0), 0), mx = A.exercises.reduce((t, e) => t + (e.active ? e.max : 0), 0);
     h += `<div class="card center"><div class="hint">Oxirgi natijangiz (${usedAll}-urinish)</div><div class="score">${sc} / ${mx}</div>
       <p class="hint small">Xohlasangiz, testni qayta ishlashingiz mumkin. O'qituvchi har bir urinishni ko'radi.</p></div>`;
@@ -491,7 +498,7 @@ function setupTimer(A) {
 async function submitAll(auto) {
   const A = S.A;
   const answers = {};
-  A.exercises.forEach(ex => { if (ex.active && !(ex.left === 0) && ex.type !== 'teacher') { collect(ex); answers[ex.id] = S.answers[ex.id]; } });
+  A.exercises.forEach(ex => { if (ex.active && !(ex.left === 0) && ex.type !== 'teacher' && ex.type !== 'info') { collect(ex); answers[ex.id] = S.answers[ex.id]; } });
   if (!Object.keys(answers).length) return;
   if (auto) toast('Vaqt tugadi — javoblar topshirilmoqda…');
   try { await api('submit', { id: A.id, answers }); haptic('success'); toast('Topshirildi ✅'); saveDraft(A.id, {}); assignmentPage(A.id); } catch (e) {}
@@ -507,6 +514,11 @@ function exHeader(ex) {
 }
 
 function renderExercise(ex, A) {
+  if (ex.type === 'info') {
+    return `<div class="ex info" id="ex-${esc(ex.id)}"><div class="head"><h3>${esc(ex.title)}</h3><span class="chip blue">qoida</span></div>
+      ${ex.instruction ? `<div class="instr">${rich(ex.instruction)}</div>` : ''}${(ex.images || [ex.image]).filter(Boolean).map(im => `<img class="pic" data-media="${esc(im)}" alt="">`).join('')}
+      <div class="hint small">🔍 Rasmni bossangiz, kattalashadi.</div></div>`;
+  }
   let h = `<div class="ex" id="ex-${esc(ex.id)}">${exHeader(ex)}`;
   if (!ex.active) return h + `<div class="instr">${rich(ex.instruction)}</div><div class="notice">${esc(ex.inactiveReason)}</div></div>`;
   h += `<div class="instr">${rich(ex.instruction)}</div><div class="uz">${TYPE_HINT[ex.type] || ''}</div>`;
@@ -528,15 +540,16 @@ function renderBody(ex) {
   const ans = S.answers[ex.id] || {};
   const t = ex.type;
   if (t === 'gap') {
-    return ex.lines.map(line => `<div class="gapline">${rich(line).replace(/\{\{([^}]+)\}\}/g, (m, gid) => {
+    return ex.lines.map(line => { const lead = (line.match(/^(\d+)\s/) || [])[1]; return `<div class="gapline">${rich(line).replace(/\{\{([^}]+)\}\}/g, (m, gid) => {
       const g = ex.gaps.find(x => x.id === gid);
       const v = ans[gid] || '';
       if (g.kind === 'select' || g.kind === 'box') {
         const opts = g.kind === 'box' ? ex.box : g.options;
-        return `<select data-i="${esc(gid)}"><option value="">${esc(gid)} …</option>${opts.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+        return `<select data-i="${esc(gid)}"><option value="">${/^\d+[a-z]?\d*$/.test(gid) ? esc(gid) + ' …' : '…'}</option>${opts.map(o => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
       }
-      return `<sup>${esc(gid)}</sup>${g.prefix ? `<span class="pre">${esc(g.prefix)}</span>` : ''}<input data-i="${esc(gid)}" value="${esc(v)}" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:${g.prefix ? 120 : 110}px">`;
-    })}</div>`).join('');
+      const sup = lead && gid === lead ? '' : `<sup>${esc(gid)}</sup>`; // satr boshida raqam bo'lsa, takrorlanmaydi
+      return `${sup}${g.prefix ? `<span class="pre">${esc(g.prefix)}</span>` : ''}<input data-i="${esc(gid)}" value="${esc(v)}" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:${g.prefix ? 120 : 110}px">`;
+    })}</div>`; }).join('');
   }
   if (t === 'mcq' || t === 'match') {
     return ex.items.map((it, n) => {
@@ -581,7 +594,7 @@ function renderBody(ex) {
   }
   if (t === 'set') {
     const list = [].concat(ans['1'] || []);
-    let h = '<div class="q" data-q="1">';
+    let h = '<div class="q" data-q="1">' + (ex.prompt ? `<div class="p">${rich(ex.prompt)}</div>` : '');
     for (let i = 0; i < ex.count; i++) h += `<div class="row" style="margin:5px 0"><span class="num">${i + 1}</span><input data-set="${i}" value="${esc(list[i] || '')}" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="sm-mk"></span></div>`;
     return h + '<div class="mk"></div></div>';
   }
@@ -614,6 +627,7 @@ function collect(ex) {
 }
 
 function bindExercise(ex, A) {
+  if (ex.type === 'info') return;
   const el = $('#ex-' + CSS.escape(ex.id)); if (!el || !ex.active || !$('.body', el)) return;
   const audio = $('[data-audio]', el);
   if (audio) $('button', audio).onclick = async () => {
@@ -695,7 +709,7 @@ async function submitOne(ex, A) {
   const a = S.answers[ex.id] || {};
   const filled = Object.values(a).filter(v => (Array.isArray(v) ? v.some(x => x !== '' && x != null) : String(v).trim() !== '')).length;
   if (!filled) { toast('Avval javob bering.'); return; }
-  const expect = ex.type === 'set' ? 1 : (ex.gaps || ex.items || [1]).length;
+  const expect = ex.type === 'set' ? 1 : (ex.gaps || ex.items || [1]).filter(g => !g.optional).length;
   if (filled < expect && ex.type !== 'multi' && !(await confirmAsk("Hamma savolga javob bermadingiz. Baribir tekshirasizmi?"))) return;
   if (ex.type === 'writing') {
     const n = (String(a['1'] || '').match(/\S+/g) || []).length;
@@ -776,21 +790,28 @@ function labelMulti(ex, keys) {
 async function wordsPage(unit, mode) {
   loading();
   let d; try { d = await api('words', { unit }); } catch (e) { app.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
-  S.W = d; S.W.mode = mode || 'cards'; S.W.i = 0;
+  S.W = d; S.W.mode = mode || 'cards'; S.W.i = 0; S.W.all = d.words; S.W.les = '';
   renderWords();
 }
 function renderWords() {
   const d = S.W;
   let h = `<h1>${esc(d.title)}</h1><div class="card"><div class="row"><div class="grow">Bilgan so'zlaringiz</div><b>${d.knownPct}%</b></div>
     <div class="progress"><i style="width:${d.knownPct}%"></i></div><div class="hint small" style="margin-top:6px">So'z "bilingan" hisoblanadi, agar testda unga ketma-ket 2 marta to'g'ri javob bersangiz.</div></div>
-    <div class="tabs"><button data-m="cards" class="${d.mode === 'cards' ? 'on' : ''}">🃏 Kartochkalar</button><button data-m="test" class="${d.mode === 'test' ? 'on' : ''}">📝 Mini-test</button></div><div id="wbody"></div>`;
+    <div class="tabs"><button data-m="cards" class="${d.mode === 'cards' ? 'on' : ''}">🃏 Kartochkalar</button><button data-m="test" class="${d.mode === 'test' ? 'on' : ''}">📝 Mini-test</button></div>`;
+  const lessons = [...new Set(d.all.map(w => w.lesson).filter(Boolean))];
+  if (lessons.length > 1) h += `<div class="row" style="margin:6px 4px"><span class="hint small">Dars:</span><select id="wles" style="width:auto">
+    <option value="">Hammasi (${d.all.length})</option>${lessons.map(l => `<option value="${esc(l)}" ${l === d.les ? 'selected' : ''}>${esc(/VB$/.test(l) ? 'Vocabulary Builder' : l)} (${d.all.filter(w => w.lesson === l).length})</option>`).join('')}</select></div>`;
+  h += `<div id="wbody"></div>`;
+  d.words = d.les ? d.all.filter(w => w.lesson === d.les) : d.all;
+  if (d.i >= d.words.length) d.i = 0;
   app.innerHTML = h;
+  const ws = $('#wles'); if (ws) ws.onchange = () => { d.les = ws.value; d.i = 0; renderWords(); };
   $$('.tabs button').forEach(b => (b.onclick = () => { d.mode = b.dataset.m; renderWords(); }));
   if (d.mode === 'cards') renderCard(); else startQuiz();
 }
 function renderCard() {
   const d = S.W; const w = d.words[d.i]; if (!w) return;
-  const p = d.progress[w.en];
+  const p = d.progress[w.id || w.en];
   $('#wbody').innerHTML = `<div class="hint center small">${d.i + 1} / ${d.words.length} ${p && p.st >= 2 ? '· ✅ bilasiz' : ''}</div>
     <div class="flash"><div class="fcard" id="fc"><div class="w">${esc(w.en)}</div><div class="pr">${esc(w.pron || '')}</div>
     <div class="exs">${esc(w.ex || '')}</div><div class="tr" id="tr" style="visibility:hidden">${esc(w.uz)}</div>
@@ -804,7 +825,7 @@ function startQuiz() {
   const d = S.W;
   const r = Math.random;
   // avval hali bilinmagan so'zlar
-  const pool = shuffled(d.words, r).sort((a, b) => ((d.progress[a.en] || {}).st || 0) - ((d.progress[b.en] || {}).st || 0));
+  const pool = shuffled(d.words, r).sort((a, b) => ((d.progress[a.id || a.en] || {}).st || 0) - ((d.progress[b.id || b.en] || {}).st || 0));
   const n = Math.min(10, d.words.length);
   d.q = pool.slice(0, n).map((w, k) => {
     const mode = k % 2 === 0 ? 'en2uz' : 'uz2en';
@@ -831,7 +852,7 @@ function renderQ() {
   }
   h += '</div>';
   $('#wbody').innerHTML = h;
-  const answer = v => { d.res.push({ en: q.w.en, mode: q.mode, answer: v }); d.qi++; renderQ(); };
+  const answer = v => { d.res.push({ en: q.w.id || q.w.en, mode: q.mode, answer: v }); d.qi++; renderQ(); };
   $$('#wbody .opt').forEach(o => (o.onclick = () => answer(o.dataset.v)));
   const wa = $('#wa');
   if (wa) { wa.focus(); $('#wok').onclick = () => answer(wa.value); wa.onkeydown = e => { if (e.key === 'Enter') answer(wa.value); }; }
@@ -841,7 +862,7 @@ async function finishQuiz() {
   $('#wbody').innerHTML = '<div class="spinner"></div>';
   let r; try { r = await api('wordResult', { unit: d.unit, results: d.res }); } catch (e) { $('#wbody').innerHTML = '<div class="empty">Natija saqlanmadi.</div>'; return; }
   d.knownPct = r.knownPct;
-  r.checked.forEach(c => { const p = d.progress[c.en] || { st: 0 }; p.st = c.ok ? (p.st || 0) + 1 : 0; d.progress[c.en] = p; });
+  r.checked.forEach(c => { const k = c.id || c.en; const p = d.progress[k] || { st: 0 }; p.st = c.ok ? (p.st || 0) + 1 : 0; d.progress[k] = p; });
   const right = r.checked.filter(c => c.ok).length;
   haptic(right === r.checked.length ? 'success' : 'warning');
   $('#wbody').innerHTML = `<div class="card center"><div class="score">${right} / ${r.checked.length}</div><div class="hint">Bilgan so'zlar: ${r.known} / ${r.total} (${r.knownPct}%)</div></div>
@@ -983,7 +1004,7 @@ async function tAccess() {
     h += `<h2>${esc(u.title)}</h2>`;
     const byL = {};
     u.assignments.forEach(a => (byL[a.lesson || '★'] = byL[a.lesson || '★'] || []).push(a));
-    Object.keys(byL).sort().forEach(l => {
+    Object.keys(byL).sort(lessonOrder(u)).forEach(l => {
       const lt = (u.lessons || []).find(x => x.id === l);
       const ids = byL[l].map(a => a.id).join(',');
       h += `<div class="card"><div class="row"><h3 class="grow" style="margin:0">${esc(lt ? lt.title : l === '★' ? "Unit bo'yicha" : l)}</h3>
@@ -1103,8 +1124,8 @@ async function tReview() {
     h += `<div class="card" data-id="${esc(r.attemptId)}"><div class="row"><b class="grow">${esc(r.student)}</b>${r.late ? '<span class="chip warn">kechikkan</span>' : ''}</div>
       <div class="hint small">${esc(r.title)} · ${esc(r.exTitle)} · ${fmtDate(r.submittedAt)}</div>
       <div class="hint small" style="margin-top:6px">${rich(r.instruction)}</div>
-      <div class="passage" style="white-space:pre-wrap">${esc(r.text)}</div><div class="hint small">${n} ta so'z</div>
-      <div class="row" style="margin-top:8px"><input type="number" min="0" max="${r.max}" placeholder="Ball (0–${r.max})" style="width:130px" data-s>
+      <div class="passage" style="white-space:pre-wrap">${esc(r.text)}</div><div class="hint small">${r.auto != null ? `✓ avtomatik qabul qilingan: ${r.auto} ball · ❓ — sizning qaroringiz` : n + " ta so'z"}</div>
+      <div class="row" style="margin-top:8px"><input type="number" min="0" max="${r.max}" placeholder="Ball (0–${r.max})" style="width:130px" data-s value="${r.auto != null ? r.auto : ''}">
       <input placeholder="Qisqa izoh (ixtiyoriy)" data-c></div>
       <button class="btn block" style="margin-top:8px" data-save>Saqlash</button></div>`;
   });
