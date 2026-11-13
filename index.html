@@ -136,6 +136,7 @@ td.c-full{background:var(--okbg)}td.c-mid{background:var(--warnbg)}td.c-low{back
 .fcard .w{font-size:30px;font-weight:800}
 .fcard .pr{color:var(--hint);margin-top:4px}
 .fcard .exs{margin-top:14px;font-style:italic}
+.say{border:0;background:none;font-size:22px;line-height:1;cursor:pointer;padding:2px 6px;margin-left:4px;vertical-align:middle;font-style:normal}
 .fcard .tr{margin-top:14px;font-size:22px;font-weight:700;color:var(--btn)}
 .tabs{display:flex;gap:6px;background:var(--bg2);padding:4px;border-radius:12px;margin:8px 0}
 .tabs button{flex:1;border:0;background:none;padding:8px;border-radius:9px;font:600 14px inherit;color:var(--hint);cursor:pointer}
@@ -161,6 +162,27 @@ const rich = s => esc(s).replace(/&lt;(\/?)(b|i|u)&gt;/g, '<$1$2>').replace(/&lt
 const app = $('#app');
 const S = { me: null, view: 'student', stack: [], tab: 'home', overview: null, group: '' };
 
+// so'z talaffuzi: telefonning o'z ingliz ovozi (Web Speech API), avval Britaniya, keyin Amerika ovozi
+let VOICE = null;
+function pickVoice() {
+  const vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
+  const good = v => /google|enhanced|premium|natural|neural/i.test(v.name || '');
+  const pick = re => vs.find(v => re.test(v.lang) && good(v)) || vs.find(v => re.test(v.lang));
+  VOICE = pick(/^en[-_]GB/i) || pick(/^en[-_]US/i) || pick(/^en/i) || null;
+}
+if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function say(text, ev) {
+  if (ev) ev.stopPropagation();
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) { toast("Telefoningizda ovoz chiqarish imkoni yo'q."); return; }
+  if (!VOICE) pickVoice();
+  if (!VOICE && speechSynthesis.getVoices().length) { toast("Telefoningizda ingliz ovozi topilmadi."); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  if (VOICE) u.voice = VOICE;
+  u.lang = VOICE ? VOICE.lang : 'en-GB';
+  u.rate = 0.8;
+  speechSynthesis.speak(u);
+}
 function toast(msg, ms = 2600) {
   const t = $('#toast'); t.textContent = msg; t.style.display = 'block';
   clearTimeout(toast._t); toast._t = setTimeout(() => (t.style.display = 'none'), ms);
@@ -813,11 +835,12 @@ function renderCard() {
   const d = S.W; const w = d.words[d.i]; if (!w) return;
   const p = d.progress[w.id || w.en];
   $('#wbody').innerHTML = `<div class="hint center small">${d.i + 1} / ${d.words.length} ${p && p.st >= 2 ? '· ✅ bilasiz' : ''}</div>
-    <div class="flash"><div class="fcard" id="fc"><div class="w">${esc(w.en)}</div><div class="pr">${esc(w.pron || '')}</div>
-    <div class="exs">${esc(w.ex || '')}</div><div class="tr" id="tr" style="visibility:hidden">${esc(w.uz)}</div>
+    <div class="flash"><div class="fcard" id="fc"><div class="w">${esc(w.en)}<button class="say" data-say="w" aria-label="Tinglash">🔊</button></div><div class="pr">${esc(w.pron || '')}</div>
+    <div class="exs">${esc(w.ex || '')}${w.ex ? '<button class="say" data-say="ex" aria-label="Tinglash">🔊</button>' : ''}</div><div class="tr" id="tr" style="visibility:hidden">${esc(w.uz)}</div>
     <div class="hint small" style="margin-top:10px" id="tap">Tarjimani ko'rish uchun bosing</div></div></div>
     <div class="row"><button class="btn sec grow" id="prev">← Oldingi</button><button class="btn grow" id="next">Keyingi →</button></div>`;
   $('#fc').onclick = () => { $('#tr').style.visibility = 'visible'; $('#tap').style.display = 'none'; };
+  $$('#fc .say').forEach(b => (b.onclick = e => say(b.dataset.say === 'w' ? w.en : w.ex, e)));
   $('#prev').onclick = () => { d.i = (d.i - 1 + d.words.length) % d.words.length; renderCard(); };
   $('#next').onclick = () => { d.i = (d.i + 1) % d.words.length; renderCard(); };
 }
