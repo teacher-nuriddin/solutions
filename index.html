@@ -1443,7 +1443,7 @@ async function coinBar() {
   const el = $('#coinbar'); if (!el || S.me.isTeacher) return;
   let b; try { b = await api('board', {}, { silent: true }); } catch (e) { return; }
   if (!b.me || !$('#coinbar')) return;
-  const pw = b.me.placeWeek;
+  const pw = b.me.week > 0 ? b.me.placeWeek : 0; // 0 coin — o'rin va medal yo'q (adolatli)
   el.innerHTML = `<div class="card coinbar" id="cbgo"><span class="big">🪙 ${b.me.total}</span><div class="grow small">coin<br><span class="hint">Bu hafta: ${b.me.week} · ${pw ? `<b>${pw}-o'rin</b> ${MEDAL(pw)}` : '—'}</span></div><span class="hint">🏆 ›</span></div>`;
   $('#cbgo').onclick = () => { S.tab = 'board'; studentTab(); };
 }
