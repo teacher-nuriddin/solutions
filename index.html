@@ -1459,7 +1459,8 @@ async function boardPage(tab) {
   if (me) h += `<div class="card center"><div class="score">${(me.coins ? MEDAL(me.place) : "") || "🎯"} ${me.place}-o'rin</div><div class="hint">🪙 ${me.coins} coin${tab === 'week' ? ' · bu hafta' : ''}</div></div>`;
   h += `<div class="card list board">${list.map(x => `<div class="it ${x.me ? 'me' : ''}" style="cursor:default"><span class="pl">${(x.coins ? MEDAL(x.place) : "") || x.place}</span><div class="grow">${esc(x.name)}${x.me ? ' <span class="hint">(siz)</span>' : ''}</div><b>🪙 ${x.coins}</b></div>`).join('') || '<div class="empty">Hali hech kim yo\'q</div>'}</div>`;
   h += `<div class="card small"><b>🪙 Coin qanday yig'iladi?</b>
-    <div style="margin-top:6px">📝 Vazifa: har bir mashqni <b>birinchi urinishda</b> bajarganingizda — har bir ball = 1 coin.</div>
+    <div style="margin-top:6px">📝 Vazifa: har bir mashqni <b>birinchi urinishda</b> to'g'ri topilgan har bir savol — <b>2 coin</b>.</div>
+    <div>♻️ Ertasi kuni tuzatilgan savol — 1 coin (va +0.5 ball).</div>
     <div>🔁 Saqlanganlarni qayta ishlash: to'g'ri yozilgan savol — 1 coin (kuniga bir marta).</div>
     <div>🔤 So'z yodlash: to'g'ri topilgan so'z — 1 coin (kuniga bir marta).</div>
     <div class="hint" style="margin-top:6px">Haftalik reyting har dushanba yangidan boshlanadi.</div></div>`;
