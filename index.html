@@ -120,6 +120,13 @@ img.pic{width:100%;border-radius:12px;background:#fff;display:block;margin:6px 0
 .gapline input{display:inline-block;width:auto;min-width:96px;max-width:100%;padding:5px 9px;margin:0 2px;border-radius:9px;vertical-align:baseline}
 .gapline textarea.gi{display:inline-block;width:auto;min-width:96px;max-width:100%;min-height:0;padding:5px 9px;margin:0 2px;border-radius:9px;vertical-align:middle;resize:none;overflow:hidden;line-height:1.35;white-space:pre-wrap;word-break:break-word}
 .gapline .pre{font-weight:700}
+.coinbar{display:flex;align-items:center;gap:12px;cursor:pointer;padding:12px 14px}
+.coinbar .big{font-size:22px;font-weight:800}
+.seg{display:flex;gap:6px;margin:0 0 10px}
+.seg button{flex:1;border:1.5px solid var(--line);background:var(--card);color:var(--text);border-radius:11px;padding:9px;font:inherit;font-weight:700}
+.seg button.on{background:var(--btn);border-color:var(--btn);color:#fff}
+.board .it .pl{width:34px;text-align:center;font-weight:800;font-size:18px}
+.board .it.me{background:var(--tint)}
 .gapline sup{color:var(--hint);font-weight:700;margin-right:1px}
 .slot{display:inline-flex;align-items:center;justify-content:center;min-width:92px;min-height:36px;padding:3px 10px;margin:0 2px;border:2px dashed var(--line);border-radius:10px;background:var(--bg);color:var(--hint);font:inherit;font-weight:700;cursor:pointer;vertical-align:baseline;line-height:1.3}
 .slot.filled{border-style:solid;border-color:var(--btn);color:var(--text);background:var(--tint)}
@@ -529,11 +536,11 @@ function cleanup() {
 
 // ====================================================================== O'QUVCHI
 function studentTab() {
-  const items = [{ k: 'home', ic: '🏠', t: 'Bosh sahifa' }, { k: 'saved', ic: '🔖', t: 'Saqlanganlar' }];
+  const items = [{ k: 'home', ic: '🏠', t: 'Bosh sahifa' }, { k: 'board', ic: '🏆', t: 'Reyting' }, { k: 'saved', ic: '🔖', t: 'Saqlanganlar' }];
   if (S.me.isTeacher) items.push({ k: 'panel', ic: '👩‍🏫', t: 'Panelga qaytish' });
   if (S.tab === 'panel') { S.view = 'teacher'; S.tab = 'students'; return teacherTab(); }
   setNav(items, S.tab);
-  resetTo(S.tab === 'saved' ? savedPage : studentHome);
+  resetTo(S.tab === 'saved' ? savedPage : S.tab === 'board' ? boardPage : studentHome);
 }
 
 const BOOK_IC = { 'Workbook': '📗', 'Grammar Bank': '📘', 'Vocabulary Bank': '📙', "So'zlar": '🔤', 'Quick Quiz': '⚡', 'Unit Test': '📝',
@@ -566,7 +573,7 @@ async function studentHome() {
   loading();
   let d; try { d = await api('home'); } catch (e) { app.innerHTML = '<div class="empty">Yuklab bo\'lmadi. <button class="btn sec sm" onclick="studentHome()">Qayta</button></div>'; return; }
   S.home = d;
-  let h = `<div class="hello">${greet(d.name)}</div><p class="hint" style="margin:0 4px 6px">${esc(d.group)}</p>`;
+  let h = `<div class="hello">${greet(d.name)}</div><p class="hint" style="margin:0 4px 6px">${esc(d.group)}</p><div id="coinbar"></div>`;
   if (!d.units.length) { app.innerHTML = h + `<div class="card empty">Hozircha ochiq vazifa yo'q.<br>O'qituvchi ochganda shu yerda ko'rinadi.</div>`; return; }
   const t = pickToday(d);
   if (t) {
@@ -588,6 +595,7 @@ async function studentHome() {
       <div class="hint small">${done} / ${tot} mashq bajarildi${pct === 100 ? ' <span class="star">★</span>' : ''}</div><div class="progress"><i style="width:${pct}%"></i></div></div><div class="pct">${pct}%</div></div>`;
   });
   app.innerHTML = h;
+  coinBar();
   if (t) $('#todayGo').onclick = () => go(() => assignmentPage(t.id));
   $$('.unitcard').forEach(el => (el.onclick = () => go(() => unitPage(Number(el.dataset.u)))));
 }
@@ -1103,6 +1111,8 @@ function renderStep() {
     <div class="progress acc"><i style="width:${Math.round(doneN * 100 / st.units.length)}%"></i></div>`;
   if (st.units.length > 1) h += `<div class="dots">${st.units.map((x, k) => `<i data-k="${k}" class="${k === st.i ? 'cur' : unitDone(st, x) ? (unitOk(st, x) ? 'ok' : 'bad') : x.ids.some(i => st.ans[i]) ? 'ans' : ''}">${k + 1}</i>`).join('')}</div>`;
   h += `</div>`;
+  if (st.retry) h += st.fix ? `<div class="notice" style="margin:4px 0 8px">♻️ <b>Tuzatish — faqat bir marta!</b> To'g'ri yozsangiz, <b>+0.5 ball</b> va 🪙 coin olasiz. Yaxshilab o'ylab yozing.</div>`
+    : `<div class="notice" style="margin:4px 0 8px">🔁 <b>Mashq qilish.</b> Bahoga ta'sir qilmaydi, xohlagancha urinib ko'ring. To'g'ri javob ko'rsatilmaydi — «Nega xato?» ishorasiga qarang.</div>`;
   h += uziHTML(ex, A) + `<div class="instr">${kwify(rich(ex.instruction))}</div>` + (st.i === 0 ? exampleHTML(ex) : '');
   if (ex.audio) h += `<div class="audio" data-audio="${esc(ex.audio)}"><button class="btn sec sm">▶ Audio ${esc(ex.audio)} ni yuklash</button></div>`;
   if (ex.text) h += `<details ${st.i === 0 || ex.text.length < 400 ? 'open' : ''} style="margin:6px 0"><summary class="hint small">📖 Matn</summary><div class="passage">${rich(ex.text)}</div></details>`;
@@ -1115,7 +1125,7 @@ function renderStep() {
   const locked = st.view || done;
   const dock = document.createElement('div'); dock.className = 'dock'; dock.innerHTML = '<div class="in"><div class="tray" id="tray" hidden></div><div class="row" id="dockbtns"></div></div>';
   document.body.appendChild(dock);
-  const changed = () => { if (locked) return; Object.assign(st.ans, readFields(qc)); const d = loadDraft(A.id); d[ex.id] = st.ans; saveDraft(A.id, d); updateDock(); };
+  const changed = () => { if (locked) return; Object.assign(st.ans, readFields(qc)); if (st.retry) return updateDock(); const d = loadDraft(A.id); d[ex.id] = st.ans; saveDraft(A.id, d); updateDock(); };
   // so'z tugmalari (tray): faol katak rangli, bosilgan so'z katakka tushadi
   const slots = $$('.slot', qc);
   st.active = null;
@@ -1210,20 +1220,29 @@ function verdictHTML(ex, u, st) {
   if (!ok) {
     u.ids.forEach(id => {
       const x = st.res[id]; if (!x || x.ok) return;
-      const c = corrText(ex, id, x);
+      const c = st.justChecked === st.i || S.me.isTeacher ? corrText(ex, id, x) : '';
       const pre = u.ids.length > 1 ? `<b>${esc(id)}:</b> ` : '';
       if (c) h += `<div class="correct">${pre}To'g'ri javob: ${esc(c)}</div>`;
       if (x.why) h += `<div class="why"><span class="hint small">Nega xato?</span><br>${whyText(x.why)}</div>`;
       else if (!c && u.ids.length > 1) h += `<div class="hint small">${pre}xato</div>`;
     });
-    if (!u.ids.some(id => corrText(ex, id, st.res[id] || {}))) h += `<div class="hint small" style="margin-top:6px">To'g'ri javob urinishlar tugagach ko'rinadi.</div>`;
+    if (!st.retry && st.justChecked === st.i && !u.ids.some(id => corrText(ex, id, st.res[id] || {}))) h += `<div class="hint small" style="margin-top:6px">To'g'ri javob urinishlar tugagach ko'rinadi.</div>`;
+    // ♻️ ertasi kuni tuzatish / 🔁 mashq qilish (tugagan mashqni ko'rishda)
+    const fx = st.view && ex.last && ex.last.fix;
+    if (fx && !st.retry) {
+      const can = u.ids.every(i => (st.res[i] || {}).ok || fx.left.indexOf(i) >= 0) && u.ids.some(i => fx.left.indexOf(i) >= 0);
+      if (can && fx.open) h += `<div class="mini"><button data-fix>♻️ Tuzatish (+0.5 ball)</button><button data-practice>🔁 Mashq qilish</button></div>`;
+      else h += `${can ? `<div class="hint small" style="margin-top:6px">♻️ Ertaga shu savolni bir marta tuzatib, +0.5 ball olishingiz mumkin.</div>` : ''}<div class="mini"><button data-practice>🔁 Mashq qilish</button></div>`;
+    }
   }
-  h += `<div class="mini"><button data-bm>🔖 Saqlash</button><button data-flag>${ok ? '🚩 Murojaat' : "🚩 Javobim to'g'ri edi"}</button></div></div>`;
-  return h;
+  if (!st.retry) h += `<div class="mini"><button data-bm>🔖 Saqlash</button><button data-flag>${ok ? '🚩 Murojaat' : "🚩 Javobim to'g'ri edi"}</button></div>`;
+  return h + '</div>';
 }
 function bindVerdict(ex, u, st) {
   const v = $('#verdict'); if (!v) return;
   const id = u.ids[0];
+  const fb = $('[data-fix]', v); if (fb) fb.onclick = () => go(() => retryPage({ aid: S.A.id, e: ex.id, ids: u.ids }));
+  const pb = $('[data-practice]', v); if (pb) pb.onclick = () => go(() => retryPage({ aid: S.A.id, e: ex.id, ids: u.ids, practice: true }));
   const bm = $('[data-bm]', v);
   if (bm) {
     const key = bmKey(S.A.id, ex.id, u.ids.join('-'));
@@ -1231,8 +1250,8 @@ function bindVerdict(ex, u, st) {
     bm.onclick = async () => {
       if (bm.classList.contains('on')) { await BM.del(key); bm.classList.remove('on'); bm.textContent = '🔖 Saqlash'; return; }
       const prompt = ex.type === 'gap' ? u.lines.join(' ').replace(/\{\{([^}]+)\}\}/g, '___').replace(/<[^>]+>/g, '') : String((u.item.tpl || u.item.prompt || '')).replace(/\{_\}/g, '___').replace(/<[^>]+>/g, '');
-      await BM.add(key, { aid: S.A.id, at: S.A.title, ex: ex.title, p: prompt.slice(0, 300), a: u.ids.map(i => st.ans[i] || '').join(' / ').slice(0, 300),
-        c: u.ids.map(i => corrText(ex, i, st.res[i] || {})).filter(Boolean).join(' / ').slice(0, 300), ok: unitOk(st, u), w: u.ids.map(i => (st.res[i] || {}).why).filter(Boolean)[0] || null, t: Date.now() });
+      await BM.add(key, { aid: S.A.id, at: S.A.title, ex: ex.title, e: ex.id, ids: u.ids, p: prompt.slice(0, 300), a: u.ids.map(i => st.ans[i] || '').join(' / ').slice(0, 300),
+        ok: unitOk(st, u), w: u.ids.map(i => (st.res[i] || {}).why).filter(Boolean)[0] || null, t: Date.now() });
       bm.classList.add('on'); bm.textContent = '🔖 Saqlangan'; toast("«Saqlanganlar»ga qo'shildi");
     };
   }
@@ -1255,6 +1274,7 @@ function updateDock() {
   } else {
     html = `${st.i > 0 ? '<button class="btn sec" data-prev>←</button>' : ''}<button class="btn grow big ${allDone ? 'acc' : ''}" data-next>${allDone ? '🏁 Natija' : 'Keyingi →'}</button>`;
   }
+  if (st.retry && done) html = `<button class="btn sec grow big" data-again>🔁 Yana urinish</button><button class="btn grow big" data-next>Yopish</button>`;
   // bir xil bo'lsa qayta chizmaymiz: aks holda yozib bo'lib darhol bosilgan tugma «yo'qolib» qoladi
   const sig = st.i + '|' + html;
   if (b.dataset.sig === sig) return;
@@ -1262,10 +1282,12 @@ function updateDock() {
   const p = $('[data-prev]', b); if (p) p.onclick = () => { st.i--; renderStep(); window.scrollTo(0, 0); };
   const n = $('[data-next]', b); if (n) n.onclick = () => stepNext();
   const c = $('[data-check]', b); if (c) c.onclick = () => doCheck();
+  const ag = $('[data-again]', b); if (ag) ag.onclick = () => { st.res = {}; st.ans = {}; renderStep(); window.scrollTo(0, 0); };
 }
 function stepNext() {
   const st = S.step;
   clearTimeout(S.autoNext);
+  if (st.retry) return back();
   if (st.view) { if (st.i < st.units.length - 1) { st.i++; renderStep(); window.scrollTo(0, 0); } else back(); return; }
   const k = st.units.findIndex((x, j) => j > st.i && !unitDone(st, x));
   const k2 = k >= 0 ? k : st.units.findIndex(x => !unitDone(st, x));
@@ -1288,7 +1310,21 @@ async function doCheck() {
   const btn = $('[data-check]'); if (btn) { btn.disabled = true; btn.textContent = 'Tekshirilmoqda…'; }
   const db = $('#dockbtns'); if (db) db.dataset.sig = '';
   let d;
+  if (st.retry) {
+    try { d = await api('retry', { id: A.id, ex: ex.id, answers: send, fix: !!st.fix }); } catch (e) { updateDock(); return; }
+    Object.assign(st.res, d.results); Object.assign(st.ans, send);
+    haptic(unitOk(st, u) ? 'success' : 'error');
+    if (d.fix) {
+      st.fix = false; st.fixDone = d.added > 0 ? 'ok' : 'bad';
+      if (ex.last && ex.last.fix) ex.last.fix.left = ex.last.fix.left.filter(i => u.ids.indexOf(i) < 0);
+      toast(d.added > 0 ? `♻️ Tuzatildi: +${d.added} ball, +${Math.round(d.added * 2)} 🪙` : "Bu safar ham xato. Imkon ishlatildi — endi faqat mashq qilish mumkin.", 4000);
+    } else if (d.coins) toast(`+${d.coins} 🪙 coin`, 2500);
+    renderStep();
+    const v0 = $('#verdict'); if (v0 && v0.scrollIntoView) v0.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return;
+  }
   try { d = await api('check', { id: A.id, ex: ex.id, answers: send }); } catch (e) { updateDock(); return; }
+  st.justChecked = st.i;
   Object.assign(st.res, d.results); Object.assign(st.ans, send);
   const dr = loadDraft(A.id); dr[ex.id] = st.ans; saveDraft(A.id, dr);
   const ok = unitOk(st, u);
@@ -1391,13 +1427,61 @@ async function savedPage() {
   list.forEach(x => {
     h += `<div class="card" data-k="${esc(x.k)}"><div class="row"><b class="grow">${esc(x.at || '')} · ${esc(x.ex || '')}</b><span class="${x.ok ? 'ok-mark' : 'bad-mark'}">${x.ok ? '✓' : '✗'}</span></div>
       <div style="margin:6px 0">${esc(x.p || '')}</div>
-      <div class="hint small">Javobingiz: <b>${esc(x.a || '—')}</b></div>${x.c ? `<div class="correct">To'g'ri javob: ${esc(x.c)}</div>` : ''}
+      <div class="hint small">Javobingiz: <b>${esc(x.a || '—')}</b></div>
       ${x.w ? `<div class="why">${whyText(x.w)}</div>` : ''}
-      <div class="row" style="margin-top:8px"><button class="btn sec sm grow" data-open="${esc(x.aid)}">Mashqni ochish</button><button class="btn danger sm" data-del>🗑</button></div></div>`;
+      <div class="row" style="margin-top:8px">${x.e && x.ids ? `<button class="btn sm grow" data-retry>✍️ Qayta ishlash</button>` : ''}<button class="btn sec sm grow" data-open="${esc(x.aid)}">Mashqni ochish</button><button class="btn danger sm" data-del>🗑</button></div></div>`;
   });
   app.innerHTML = h;
   $$('[data-open]').forEach(b => (b.onclick = () => go(() => assignmentPage(b.dataset.open))));
+  $$('.card[data-k] [data-retry]').forEach(b => (b.onclick = () => { const x = all[b.closest('.card').dataset.k]; go(() => retryPage(x)); }));
   $$('.card[data-k] [data-del]').forEach(b => (b.onclick = async () => { await BM.del(b.closest('.card').dataset.k); savedPage(); }));
+}
+
+// ---------------------------------------------------------------- 🪙 coinlar va 🏆 reyting
+const MEDAL = p => (p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : '');
+async function coinBar() {
+  const el = $('#coinbar'); if (!el || S.me.isTeacher) return;
+  let b; try { b = await api('board', {}, { silent: true }); } catch (e) { return; }
+  if (!b.me || !$('#coinbar')) return;
+  const pw = b.me.placeWeek;
+  el.innerHTML = `<div class="card coinbar" id="cbgo"><span class="big">🪙 ${b.me.total}</span><div class="grow small">coin<br><span class="hint">Bu hafta: ${b.me.week} · ${pw ? `<b>${pw}-o'rin</b> ${MEDAL(pw)}` : '—'}</span></div><span class="hint">🏆 ›</span></div>`;
+  $('#cbgo').onclick = () => { S.tab = 'board'; studentTab(); };
+}
+async function boardPage(tab) {
+  tab = tab || S.boardTab || 'week'; S.boardTab = tab;
+  loading();
+  let b; try { b = await api('board'); } catch (e) { app.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  let h = `<h1>🏆 Reyting</h1>`;
+  if (b.teacher) { app.innerHTML = h + `<div class="card empty">O'qituvchi reytingda qatnashmaydi.<br>Guruh reytingi: Panel → Ko'proq → 🏆 Reyting.</div>`; return; }
+  h += `<div class="seg"><button class="${tab === 'week' ? 'on' : ''}" data-t="week">Bu hafta</button><button class="${tab === 'total' ? 'on' : ''}" data-t="total">Umumiy</button></div>`;
+  const list = b[tab] || [];
+  const me = list.find(x => x.me);
+  if (me) h += `<div class="card center"><div class="score">${(me.coins ? MEDAL(me.place) : "") || "🎯"} ${me.place}-o'rin</div><div class="hint">🪙 ${me.coins} coin${tab === 'week' ? ' · bu hafta' : ''}</div></div>`;
+  h += `<div class="card list board">${list.map(x => `<div class="it ${x.me ? 'me' : ''}" style="cursor:default"><span class="pl">${(x.coins ? MEDAL(x.place) : "") || x.place}</span><div class="grow">${esc(x.name)}${x.me ? ' <span class="hint">(siz)</span>' : ''}</div><b>🪙 ${x.coins}</b></div>`).join('') || '<div class="empty">Hali hech kim yo\'q</div>'}</div>`;
+  h += `<div class="card small"><b>🪙 Coin qanday yig'iladi?</b>
+    <div style="margin-top:6px">📝 Vazifa: har bir mashqni <b>birinchi urinishda</b> bajarganingizda — har bir ball = 1 coin.</div>
+    <div>🔁 Saqlanganlarni qayta ishlash: to'g'ri yozilgan savol — 1 coin (kuniga bir marta).</div>
+    <div>🔤 So'z yodlash: to'g'ri topilgan so'z — 1 coin (kuniga bir marta).</div>
+    <div class="hint" style="margin-top:6px">Haftalik reyting har dushanba yangidan boshlanadi.</div></div>`;
+  app.innerHTML = h;
+  $$('.seg button').forEach(x => (x.onclick = () => boardPage(x.dataset.t)));
+}
+
+// 🔁 saqlangan savolni qayta ishlash (server hech narsa yozmaydi)
+async function retryPage(x) {
+  loading();
+  let A; try { A = await api('assignment', { id: x.aid }); } catch (e) { app.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const ex = (A.exercises || []).find(e => String(e.id) === String(x.e));
+  const u = ex && stepUnits(ex).find(v => v.ids.some(i => x.ids.indexOf(i) >= 0));
+  if (!u) { app.innerHTML = `<div class="card empty">Bu savol topilmadi (mashq o'zgargan bo'lishi mumkin).</div>`; return; }
+  S.A = A;
+  const fx = ex.last && ex.last.fix;
+  const fix = !x.practice && !!fx && fx.open && u.ids.some(i => fx.left.indexOf(i) >= 0) && u.ids.every(i => fx.left.indexOf(i) >= 0 || ((ex.last.result || {})[i] || {}).ok);
+  // tuzatishda faqat xato bandlar yuboriladi
+  const ids = fix ? u.ids.filter(i => fx.left.indexOf(i) >= 0) : u.ids;
+  S.step = { ex, units: [Object.assign({}, u, { ids })], i: 0, res: {}, ans: {}, view: false, retry: true, fix };
+  if (fix) u.ids.forEach(i => { if (ids.indexOf(i) < 0) { S.step.ans[i] = (ex.last.answers || {})[i]; } });
+  renderStep();
 }
 
 // ---------------------------------------------------------------- BITTA EKRANDA (testlar va boshqa mashqlar)
@@ -1720,7 +1804,7 @@ async function finishQuiz() {
   r.checked.forEach(c => { const k = c.id || c.en; const p = d.progress[k] || { st: 0 }; p.st = c.ok ? (p.st || 0) + 1 : 0; d.progress[k] = p; });
   const right = r.checked.filter(c => c.ok).length;
   haptic(right === r.checked.length ? 'success' : 'warning');
-  $('#wbody').innerHTML = `<div class="card center"><div class="score">${right} / ${r.checked.length}</div><div class="hint">Bilgan so'zlar: ${r.known} / ${r.total} (${r.knownPct}%)</div></div>
+  $('#wbody').innerHTML = `<div class="card center"><div class="score">${right} / ${r.checked.length}</div><div class="hint">Bilgan so'zlar: ${r.known} / ${r.total} (${r.knownPct}%)</div>${r.coins ? `<div style="margin-top:6px;font-weight:800">+${r.coins} 🪙 coin</div>` : ''}</div>
     <div class="card list">${r.checked.map(c => `<div class="it" style="cursor:default"><span class="${c.ok ? 'ok-mark' : 'bad-mark'}">${c.ok ? '✓' : '✗'}</span><div class="grow"><b>${esc(c.en)}</b> — ${esc(c.correct)}</div></div>`).join('')}</div>
     <button class="btn block" id="again">🔁 Yana test</button>`;
   $('#again').onclick = () => renderWords();
@@ -1819,13 +1903,13 @@ async function tStudentPage(id) {
       if (!a.done && !a.open) return;
       const parts = Object.keys(a.parts || {});
       h += `<div class="q"><div class="row"><div class="grow"><b>${esc(a.title)}</b>${a.kind === 'practice' ? ' <span class="chip blue">takrorlash</span>' : ''}${a.late ? ' <span class="chip warn">kechikkan</span>' : ''}</div>
-        <span class="chip ${a.done === a.total && a.total ? 'ok' : a.done ? 'warn' : 'bad'}">${a.done ? a.score + '/' + a.max : '✗'}</span></div>
+        <span class="chip ${a.done === a.total && a.total ? 'ok' : a.done ? 'warn' : 'bad'}">${a.done ? a.score + '/' + a.max : '✗'}${a.fixed ? ' ♻️' + a.fixed : ''}</span></div>
         ${a.history && a.history.length > 1 ? '<div class="hint small">' + a.history.map(x => `${x.n}-urinish: <b>${x.score}/${a.max}</b>${x.at ? ' (' + fmtDate(x.at) + ')' : ''}`).join(' · ') + '</div>' : ''}
         ${parts.length ? '<div class="hint small">' + parts.sort().map(p => `Part ${esc(p)}: ${a.parts[p].score}/${a.parts[p].max}`).join(' · ') + '</div>' : ''}
         <details><summary class="hint small">Mashqlar (${a.done}/${a.total})</summary>${a.exercises.map(ex => `
           <div class="row small" style="padding:4px 0"><div class="grow">${esc(ex.title)}</div>
           ${ex.teacher ? `<input type="number" min="0" max="${ex.max}" style="width:70px" data-score="${esc(a.id)}|${esc(ex.id)}" value="${ex.score == null ? '' : ex.score}" placeholder="/${ex.max}">` :
-            `<span>${ex.score == null ? '✗' : ex.score + '/' + ex.max}${ex.n > 1 ? ' <span class="hint">(' + ex.n + ' urinish)</span>' : ''}</span>`}
+            `<span>${ex.score == null ? '✗' : ex.score + '/' + ex.max}${ex.n > 1 ? ' <span class="hint">(' + ex.n + ' urinish)</span>' : ''}${ex.fixed ? ' <span class="hint" title="Ertasi kuni tuzatilgan bandlar">♻️' + ex.fixed + '</span>' : ''}</span>`}
           ${ex.score != null ? `<button class="btn sec sm" data-reset="${esc(a.id)}|${esc(ex.id)}" title="Qayta topshirishga ruxsat">↺</button>` : ''}</div>`).join('')}
         </details></div>`;
     });
@@ -1977,6 +2061,7 @@ async function tMore() {
     <div class="card list">
       <div class="it" id="m-sync"><span style="font-size:22px">🔄</span><div class="grow"><b>🔄 Yangilash</b><div class="hint small">${S.overview.sync ? "Yangi unit/tuzatishlarni yopiq GitHub omboridan olish" : "Hali sozlanmagan (GH_TOKEN, GH_REPO)"}</div></div>›</div>
       <div class="it" id="m-bc"><span style="font-size:22px">📣</span><div class="grow"><b>Xabar yuborish</b><div class="hint small">Guruhga yoki bitta o'quvchiga, bot orqali</div></div>›</div>
+      <div class="it" id="m-board"><span style="font-size:22px">🏆</span><div class="grow"><b>Reyting</b><div class="hint small">Coinlar va o'rinlar (haftalik / umumiy)</div></div>›</div>
       <div class="it" id="m-prev"><span style="font-size:22px">👀</span><div class="grow"><b>O'quvchi ko'rinishi (sinov)</b><div class="hint small">Barcha vazifalarni o'quvchi kabi bajarib ko'ring. Natijangiz jadvalga tushmaydi.</div></div>›</div>
       <div class="it" id="m-media"><span style="font-size:22px">🔊</span><div class="grow"><b>Audio va fayllar</b><div class="hint small">Listening audiolarini yuklash</div></div>›</div>
       <div class="it" id="m-groups"><span style="font-size:22px">🏷</span><div class="grow"><b>Guruhlar</b><div class="hint small">${S.overview.groups.length} ta guruh</div></div>›</div>
@@ -1986,6 +2071,7 @@ async function tMore() {
   $('#m-prev').onclick = () => { S.tab = 'preview'; teacherTab(); };
   $('#m-sync').onclick = () => tSync($('#m-sync'));
   $('#m-bc').onclick = () => go(tBroadcast);
+  $('#m-board').onclick = () => go(() => tBoard());
   $('#m-media').onclick = () => go(tMedia);
   $('#m-groups').onclick = () => go(tGroups);
 }
@@ -2187,6 +2273,23 @@ async function tBroadcast() {
     } catch (e) {}
     btn.disabled = false; btn.textContent = '📣 Yuborish';
   };
+}
+
+// ---------------------------------------------------------------- 🏆 guruh reytingi (o'qituvchi)
+async function tBoard(gid, tab) {
+  tab = tab || 'week';
+  loading();
+  let b; try { b = await api('t_board', { groupId: gid || '' }); } catch (e) { app.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const groups = (S.overview && S.overview.groups) || [];
+  let h = `<h1>🏆 Reyting</h1>`;
+  if (groups.length > 1) h += `<select id="bg" style="margin-bottom:8px">${groups.map(g => `<option value="${esc(g.groupId)}" ${g.groupId === b.groupId ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>`;
+  h += `<div class="seg"><button class="${tab === 'week' ? 'on' : ''}" data-t="week">Bu hafta</button><button class="${tab === 'total' ? 'on' : ''}" data-t="total">Umumiy</button></div>`;
+  const list = b[tab] || [];
+  h += `<div class="card list board">${list.map(x => `<div class="it" style="cursor:default"><span class="pl">${(x.coins ? MEDAL(x.place) : "") || x.place}</span><div class="grow">${esc(x.name)}</div><b>🪙 ${x.coins}</b></div>`).join('') || '<div class="empty">Guruhda o\'quvchi yo\'q</div>'}</div>`;
+  h += `<div class="hint small" style="margin:0 4px">O'quvchilar reytingda ism va familiyaning bosh harfini ko'radi (faqat o'z guruhi). Haftalik reyting dushanbadan boshlanadi.</div>`;
+  app.innerHTML = h;
+  const sel = $('#bg'); if (sel) sel.onchange = () => tBoard(sel.value, tab);
+  $$('.seg button').forEach(x => (x.onclick = () => tBoard(b.groupId, x.dataset.t)));
 }
 
 // ---------------------------------------------------------------- 🔄 yangilash (yopiq GitHub omboridan)
