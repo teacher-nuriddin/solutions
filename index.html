@@ -529,7 +529,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.ma
 // sahifadan chiqqanda bittadan rejim qoldiqlari tozalanadi
 function cleanup() {
   $$('.dock,.coach').forEach(x => x.remove());
-  document.body.classList.remove('stepmode');
+  document.body.classList.remove('stepmode'); document.body.style.paddingBottom = '';
   clearTimeout(S.autoNext);
   if (S.navItems) $('#nav').style.display = 'block';
 }
@@ -844,7 +844,8 @@ function gapLineHTML(ex, line, ans) {
     const g = ex.gaps.find(x => x.id === gid);
     const v = ans[gid] || '';
     if (g.kind === 'select' || g.kind === 'box') {
-      return `<button type="button" class="slot ${v ? 'filled' : ''}" data-i="${esc(gid)}" data-v="${esc(v)}" data-src="${g.kind}">${v ? esc(v) : slotLabel(gid)}</button>`;
+      const lbl = (g.options || []).length && g.options.every(o => /^[a-h]$/i.test(o)) ? 'harf …' : ''; // rasm harfi (a–h) katagi
+      return `<button type="button" class="slot ${v ? 'filled' : ''}" data-i="${esc(gid)}" data-v="${esc(v)}" data-src="${g.kind}"${lbl ? ` data-lbl="${lbl}"` : ''}>${v ? esc(v) : lbl || slotLabel(gid)}</button>`;
     }
     const sup = lead && gid === lead ? '' : `<sup>${esc(gid)}</sup>`;
     const ph = hintText((ex.hints || {})[gid]);
@@ -1072,7 +1073,7 @@ function slotSheet(ex, s, changed) {
 }
 function setSlot(s, v) {
   s.dataset.v = v; s.classList.toggle('filled', !!v);
-  s.innerHTML = v ? esc(v) : slotLabel(s.dataset.i);
+  s.innerHTML = v ? esc(v) : s.dataset.lbl || slotLabel(s.dataset.i);
 }
 function readFields(root) {
   const a = {};
@@ -1129,9 +1130,14 @@ function renderStep() {
   // so'z tugmalari (tray): faol katak rangli, bosilgan so'z katakka tushadi
   const slots = $$('.slot', qc);
   st.active = null;
-  const showTray = () => {
+  // dock (so'z tugmalari) savolni yopib qo'ymasin: pastdan joy qoldiriladi va faol katak ko'rinadigan qilinadi
+  const padDock = () => { const d = $('.dock'); document.body.style.paddingBottom = d ? (d.offsetHeight + 24) + 'px' : ''; };
+  const hasInput = $$('input:not([type=hidden]), textarea', qc).length > 0;
+  const showTray = (scroll) => {
     const tray = $('#tray');
-    if (!slots.length || locked) { tray.hidden = true; return; }
+    if (!slots.length || locked) { tray.hidden = true; padDock(); return; }
+    // yozish katagi ham bor bo'lsa — tugmalar faqat harf katagi bosilganda ochiladi
+    if (!st.active && hasInput) { tray.hidden = true; padDock(); return; }
     const s = st.active || slots.find(x => !x.dataset.v) || slots[0];
     slots.forEach(x => x.classList.toggle('active', x === s)); st.active = s;
     const opts = slotOptions(ex, s.dataset.i);
@@ -1147,8 +1153,10 @@ function renderStep() {
       st.active = next || s; changed(); showTray();
     }));
     const c = $('[data-clear]', tray); if (c) c.onclick = () => { setSlot(s, ''); changed(); showTray(); };
+    padDock();
+    if (scroll) { const r = s.getBoundingClientRect(), d = $('.dock'); if (d && r.bottom > window.innerHeight - d.offsetHeight - 8) window.scrollBy(0, r.bottom - (window.innerHeight - d.offsetHeight) + 24); }
   };
-  bindFields(qc, ex, locked, changed, { slot: s => { st.active = s; showTray(); } });
+  bindFields(qc, ex, locked, changed, { slot: s => { st.active = s; showTray(true); } });
   showTray();
   const audio = $('[data-audio]');
   if (audio) $('button', audio).onclick = async () => {
@@ -1159,6 +1167,7 @@ function renderStep() {
   if (done) markUnit(qc, ex, u, st);
   bindVerdict(ex, u, st);
   updateDock();
+  padDock(); setTimeout(padDock, 300);
   // birinchi marta qisqa o'rgatma
   if (!st.view) {
     if (slots.length) coach('box', "💡 Pastdagi so'zni bosing — u <b>sariq</b> katakka tushadi. Katakni bossangiz, javobni almashtirasiz.");
