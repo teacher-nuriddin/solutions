@@ -1048,6 +1048,8 @@ function bindTapfix(w, ex, locked, changed) {
     const close = () => { bar.hidden = true; s.classList.remove('cur'); refresh(); changed(s); };
     $('[data-ok]', bar).onclick = () => { const v = inp.value.trim(); if (!v) edits[k] = ''; else if (v !== toks[k]) edits[k] = v; else delete edits[k]; close(); };
     inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('[data-ok]', bar).click(); } };
+    // yozilgan so'z darhol javobga tushadi — «✓ Saqlash» bosilmasa ham (Tekshirish bosilsa yo'qolmasin)
+    inp.oninput = () => { const v = inp.value.trim(); if (!v) edits[k] = ''; else if (v !== toks[k]) edits[k] = v; else delete edits[k]; refresh(); changed(s); };
     $('[data-del]', bar).onclick = () => { edits[k] = ''; close(); };
     const u = $('[data-undo]', bar); if (u) u.onclick = () => { delete edits[k]; close(); };
   }));
