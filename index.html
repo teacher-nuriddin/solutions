@@ -1082,6 +1082,8 @@ function setSlot(s, v) {
 const CYR_LAT = { 'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'у': 'y', 'х': 'x', 'і': 'i', 'ј': 'j', 'ѕ': 's', 'ԁ': 'd', 'һ': 'h',
   'А': 'A', 'В': 'B', 'Е': 'E', 'К': 'K', 'М': 'M', 'Н': 'H', 'О': 'O', 'Р': 'P', 'С': 'C', 'Т': 'T', 'Х': 'X', 'У': 'Y', 'І': 'I' };
 function fixCyr(v) {
+  // ko'rinmas belgilar (klaviatura/taklif qatoridan) olib tashlanadi, maxsus bo'sh joy — oddiy bo'sh joy, ı → i
+  v = String(v).replace(/[\u200B-\u200F\u2060\uFEFF\u00AD]/g, '').replace(/[\u00A0\u2007\u202F]/g, ' ').replace(/\u0131/g, 'i');
   if (!/[Ѐ-ԯ]/.test(v)) return v;
   return v.replace(/[A-Za-zЀ-ԯ]+/g, w => /[A-Za-z]/.test(w) ? w.replace(/[Ѐ-ԯ]/g, ch => CYR_LAT[ch] || ch) : w);
 }
@@ -1089,7 +1091,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (!t || !(t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && (t.type === 'text' || t.type === '' || t.type === 'search')))) return;
   const f = fixCyr(t.value); if (f === t.value) return;
-  const a = t.selectionStart, b = t.selectionEnd; t.value = f; try { t.setSelectionRange(a, b); } catch (_) {}
+  const tail = t.value.length - t.selectionEnd; t.value = f; const c = Math.max(0, f.length - tail); try { t.setSelectionRange(c, c); } catch (_) {}
 }, true);
 
 function readFields(root) {
