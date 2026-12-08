@@ -1077,11 +1077,26 @@ function setSlot(s, v) {
   s.dataset.v = v; s.classList.toggle('filled', !!v);
   s.innerHTML = v ? esc(v) : s.dataset.lbl || slotLabel(s.dataset.i);
 }
+// Kirill klaviaturadan tushib qolgan, lotinchaga o'xshash harflar (mоtorbike → motorbike).
+// Faqat lotin harfi ham bor so'zlarda almashtiriladi — butunlay kirillcha so'zga tegilmaydi.
+const CYR_LAT = { 'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'у': 'y', 'х': 'x', 'і': 'i', 'ј': 'j', 'ѕ': 's', 'ԁ': 'd', 'һ': 'h',
+  'А': 'A', 'В': 'B', 'Е': 'E', 'К': 'K', 'М': 'M', 'Н': 'H', 'О': 'O', 'Р': 'P', 'С': 'C', 'Т': 'T', 'Х': 'X', 'У': 'Y', 'І': 'I' };
+function fixCyr(v) {
+  if (!/[Ѐ-ԯ]/.test(v)) return v;
+  return v.replace(/[A-Za-zЀ-ԯ]+/g, w => /[A-Za-z]/.test(w) ? w.replace(/[Ѐ-ԯ]/g, ch => CYR_LAT[ch] || ch) : w);
+}
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (!t || !(t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && (t.type === 'text' || t.type === '' || t.type === 'search')))) return;
+  const f = fixCyr(t.value); if (f === t.value) return;
+  const a = t.selectionStart, b = t.selectionEnd; t.value = f; try { t.setSelectionRange(a, b); } catch (_) {}
+}, true);
+
 function readFields(root) {
   const a = {};
   $$('.opts[data-i]', root).forEach(g => { const s = $('.opt.sel', g); if (s) a[g.dataset.i] = s.dataset.v; });
   $$('.slot[data-i]', root).forEach(s => { if (s.dataset.v) a[s.dataset.i] = s.dataset.v; });
-  $$('input[data-i],select[data-i],textarea[data-i]', root).forEach(i => { if (i.value !== '') a[i.dataset.i] = i.value; });
+  $$('input[data-i],select[data-i],textarea[data-i]', root).forEach(i => { if (i.value !== '') a[i.dataset.i] = i.tagName === 'SELECT' ? i.value : fixCyr(i.value); });
   return a;
 }
 
@@ -1573,7 +1588,7 @@ function renderBody(ex) {
 function collect(ex) {
   const el = $('#ex-' + CSS.escape(ex.id)); if (!el) return;
   let a = {};
-  if (ex.type === 'set') { a['1'] = $$('[data-set]', el).map(i => i.value.trim()); }
+  if (ex.type === 'set') { a['1'] = $$('[data-set]', el).map(i => fixCyr(i.value.trim())); }
   else if (ex.type === 'multi') { $$('[data-multi]', el).forEach(g => (a[g.dataset.multi] = $$('.opt.sel', g).map(o => o.dataset.v))); }
   else if (ex.type === 'highlight') { $$('[data-hl]', el).forEach(g => (a[g.dataset.hl] = $$('.hl.sel', g).map(o => Number(o.dataset.k)))); }
   else a = readFields($('.body', el) || el);
