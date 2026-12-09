@@ -1083,7 +1083,7 @@ const CYR_LAT = { 'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'у': '
   'А': 'A', 'В': 'B', 'Е': 'E', 'К': 'K', 'М': 'M', 'Н': 'H', 'О': 'O', 'Р': 'P', 'С': 'C', 'Т': 'T', 'Х': 'X', 'У': 'Y', 'І': 'I' };
 function fixCyr(v) {
   // ko'rinmas belgilar (klaviatura/taklif qatoridan) olib tashlanadi, maxsus bo'sh joy — oddiy bo'sh joy, ı → i
-  v = String(v).replace(/[\u200B-\u200F\u2060\uFEFF\u00AD]/g, '').replace(/[\u00A0\u2007\u202F]/g, ' ').replace(/\u0131/g, 'i');
+  v = String(v).replace(/[\u200B-\u200F\u2060\uFEFF\u00AD]/g, '').replace(/[\u00A0\u2007\u202F]/g, ' ').replace(/\u0131/g, 'i').replace(/\u2026/g, '...'); // telefon «...» ni «…» qilib yuboradi
   if (!/[Ѐ-ԯ]/.test(v)) return v;
   return v.replace(/[A-Za-zЀ-ԯ]+/g, w => /[A-Za-z]/.test(w) ? w.replace(/[Ѐ-ԯ]/g, ch => CYR_LAT[ch] || ch) : w);
 }
