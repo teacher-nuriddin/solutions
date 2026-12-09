@@ -1083,7 +1083,7 @@ const CYR_LAT = { 'а': 'a', 'е': 'e', 'о': 'o', 'р': 'p', 'с': 'c', 'у': '
   'А': 'A', 'В': 'B', 'Е': 'E', 'К': 'K', 'М': 'M', 'Н': 'H', 'О': 'O', 'Р': 'P', 'С': 'C', 'Т': 'T', 'Х': 'X', 'У': 'Y', 'І': 'I' };
 function fixCyr(v) {
   // ko'rinmas belgilar (klaviatura/taklif qatoridan) olib tashlanadi, maxsus bo'sh joy — oddiy bo'sh joy, ı → i
-  v = String(v).replace(/[\u200B-\u200F\u2060\uFEFF\u00AD]/g, '').replace(/[\u00A0\u2007\u202F]/g, ' ').replace(/\u0131/g, 'i').replace(/\u2026/g, '...'); // telefon «...» ni «…» qilib yuboradi
+  v = String(v).replace(/[\u200B-\u200F\u2060\uFEFF\u00AD]/g, '').replace(/[\u00A0\u2007\u202F]/g, ' ').replace(/\u0131/g, 'i');
   if (!/[Ѐ-ԯ]/.test(v)) return v;
   return v.replace(/[A-Za-zЀ-ԯ]+/g, w => /[A-Za-z]/.test(w) ? w.replace(/[Ѐ-ԯ]/g, ch => CYR_LAT[ch] || ch) : w);
 }
@@ -1807,6 +1807,10 @@ function startQuiz() {
   d.q = shuffled(d.q, r); d.qi = 0; d.res = [];
   renderQ();
 }
+const looseW = x => String(x == null ? '' : x).toLowerCase()
+  .replace(/[\u200B-\u200F\u2060\uFEFF\u00AD]/g, '').replace(/[\u00A0\u2007\u202F]/g, ' ')
+  .replace(/\u2026/g, '...').replace(/[\u2019\u2018`\u00B4\u02BC\u2032]/g, "'")
+  .replace(/\s+/g, ' ').replace(/\s+([.,!?;:])/g, '$1').replace(/[\s.!?;:]+$/g, '').trim();
 function renderQ() {
   const d = S.W; const q = d.q[d.qi];
   if (!q) return finishQuiz();
@@ -1820,7 +1824,11 @@ function renderQ() {
   }
   h += '</div>';
   $('#wbody').innerHTML = h;
-  const answer = v => { d.res.push({ en: q.w.id || q.w.en, mode: q.mode, answer: v }); d.qi++; renderQ(); };
+  const answer = v => {
+    // «...» va «…», katta-kichik harf, bo'sh joy, tirnoq turi — ekranda bir xil ko'rinadigan farq bo'lsa, so'zning o'zi yuboriladi
+    if (q.mode === 'uz2en' && looseW(v) && looseW(v) === looseW(q.w.en)) v = q.w.en;
+    d.res.push({ en: q.w.id || q.w.en, mode: q.mode, answer: v }); d.qi++; renderQ();
+  };
   $$('#wbody .opt').forEach(o => (o.onclick = () => answer(o.dataset.v)));
   const wa = $('#wa');
   if (wa) { wa.focus(); $('#wok').onclick = () => answer(wa.value); wa.onkeydown = e => { if (e.key === 'Enter') answer(wa.value); }; }
